@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.optimize import minimize
 from cvxopt import matrix, solvers
+from A2helpers import generateData
 
 # Question 1 (a): Implement minSqHinge
 def _sq_hinge_objective_and_gradient(params, X, y, lamb):
@@ -123,6 +124,67 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
 
 
     # TODO: The rest of this fuckass assignment.
-    w = 0
+    w = np.zeros_like((d,1))
     w0 = 0
     return w, w0
+
+#Question 1 (C)
+#Xtest = m x d test matrix
+#w = d x 1 vector of weights/params
+#w0 = scalar intercept 
+#Returns m x 1 prediction vector
+def classify(Xtest, w, w0):
+    prediction = np.sign((Xtest @ w) + w0)
+    return np.where(prediction == 0, 1, prediction)
+
+#Question 1 (D)
+def synExperimentsRegularize():
+    n_runs = 100
+    n_train = 100
+    n_test = 1000
+    lamb_list = [0.001, 0.01, 0.1, 1.]
+    gen_model_list = [1, 2, 3]
+    train_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
+    test_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
+    train_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
+    test_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
+    # TODO: Change the following random seed to your GROUP ID
+    # (the XX in A2-XX on Brightspace)
+    np.random.seed(0)
+
+    for r in range(n_runs):
+        for i, lamb in enumerate(lamb_list):
+            for j, gen_model in enumerate(gen_model_list):
+                Xtrain, ytrain = generateData(n=n_train, gen_model=gen_model)
+                Xtest, ytest = generateData(n=n_test, gen_model=gen_model)
+                
+                w, w0 = minSqHinge(Xtrain, ytrain, lamb)
+
+                train_class = classify(Xtrain, w, w0)
+                test_class = classify(Xtest, w, w0)
+
+                #Compute Train and Test Accuracy
+                train_acc_sq_hinge[i, j, r] = np.mean(np.where(train_class == ytrain, 1, 0))
+                test_acc_sq_hinge[i, j, r] = np.mean(np.where(test_class == ytest, 1, 0))
+
+                w, w0 = minHinge(Xtrain, ytrain, lamb)
+                train_class = classify(Xtrain, w, w0)
+                test_class = classify(Xtest, w, w0)
+                
+                #Compute Train and Test Accuracy
+                train_acc_hinge[i, j, r] = np.mean(np.where(train_class == ytrain, 1, 0))
+                test_acc_hinge[i, j, r] = np.mean(np.where(test_class == ytest, 1, 0))
+    # TODO: compute the average accuracies over runs
+    train_acc_all = np.concatenate(train_acc_sq_hinge, train_acc_hinge, axis=1)
+    test_acc_all = np.concatenate(test_acc_sq_hinge, test_acc_hinge, axis=1)
+    
+    train_acc_all = np.mean(train_acc_all,2)
+    test_acc_all = np.mean(test_acc_all, 2)
+    
+    #TODO: combine accuracies (sq_hinge and hinge)
+    # TODO: return 4-by-6 train accuracy and 4-by-6 test accuracy
+    return train_acc_all, test_acc_all
+
+
+def adjSqHinge(X, y, lamb, kernel_func):
+    pass
