@@ -1,5 +1,6 @@
 import numpy as np
 from scipy.optimize import minimize
+from cvxopt import matrix, solvers
 
 # Question 1 (a): Implement minSqHinge
 def _sq_hinge_objective_and_gradient(params, X, y, lamb):
@@ -73,4 +74,55 @@ def minSqHinge(X, y, lamb):
     w = result.x[:d].reshape(d, 1)
     w0 = float(result.x[d])
 
+    return w, w0
+
+# Question 1 (b): Implement minHinge
+def minHinge(X, y, lamb, stabilizer=1e-5):
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float).reshape(-1, 1)
+
+    n, d = X.shape
+
+    # u = [feature weights (w); intercept (w0); n-values of ξi (ξ)].
+    # Get's paramaters needed for P matrix
+    n_params = d + 1 + n
+
+    # QP solver: cvxopt.solvers.qp(P, q, G, h)
+    # Quadratic term: (1/2) u^T P u = (λ/2) w^T w.
+    P = np.zeros((n_params, n_params))
+    P[:d, :d] = lamb * np.eye(d)
+
+    # Add the diagonal stabilizer required by the assignment.
+    # adds a baseline value to ensure smooth inversion
+    P = P + stabilizer * np.eye(n_params)
+
+    # Linear term: q^T u = xi_1 + ... + xi_n.
+    q = np.zeros((n_params, 1))
+    q[d + 1:, 0] = 1.0
+
+    # First group of constraints: xi >= 0, written as -xi <= 0.
+    G1 = np.hstack([
+        np.zeros((n, d)),
+        np.zeros((n, 1)),
+        -np.eye(n),
+    ])
+    h1 = np.zeros((n, 1))
+
+    # Second group:
+    # 1 - Delta(y)(Xw + w0 * 1) <= xi
+    # becomes -Delta(y)Xw - y*w0 - xi <= -1.
+    # y * X multiplies each row of X by its corresponding label.
+    G2 = np.hstack([
+        -(y * X),
+        -y,
+        -np.eye(n),
+    ])
+
+    # TODO: h
+    h2 = -np.ones((n, 1))
+
+
+    # TODO: The rest of this fuckass assignment.
+    w = 0
+    w0 = 0
     return w, w0
