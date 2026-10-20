@@ -88,40 +88,68 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
     # Get's paramaters needed for P matrix
     n_params = d + 1 + n
 
-    # QP solver: cvxopt.solvers.qp(P, q, G, h)
     # Quadratic term: (1/2) u^T P u = (λ/2) w^T w.
     P = np.zeros((n_params, n_params))
     P[:d, :d] = lamb * np.eye(d)
 
-    # Add the diagonal stabilizer required by the assignment.
-    # adds a baseline value to ensure smooth inversion
+    # Adds a small value to the diagonal for numerical stability.
     P = P + stabilizer * np.eye(n_params)
 
     # Linear term: q^T u = xi_1 + ... + xi_n.
     q = np.zeros((n_params, 1))
     q[d + 1:, 0] = 1.0
 
-    # First group of constraints: xi >= 0, written as -xi <= 0.
+    # Constraint 1: {ξ ⪰ 0_n} -> {-ξ ⪯ 0_n}
+    # Thus h1 = 0_n
     G1 = np.hstack([
-        np.zeros((n, d)),
-        np.zeros((n, 1)),
-        -np.eye(n),
+        np.zeros((n, d)),   # coefficients of w
+        np.zeros((n, 1)),   # coefficient of w0
+        -np.eye(n),         # coefficients of ξ
     ])
     h1 = np.zeros((n, 1))
 
-    # Second group:
-    # 1 - Delta(y)(Xw + w0 * 1) <= xi
-    # becomes -Delta(y)Xw - y*w0 - xi <= -1.
-    # y * X multiplies each row of X by its corresponding label.
+    # Note to self: ∆(y)(1_n) = y -> Slide-17
+    # Constraint 2: {1_n − ∆(y)(Xw + w0*1n) ⪯ ξ}
+    # -> {− ∆(y)(Xw + w0*1_n) - ξ ⪯ -1_n}
+    # -> {-∆(y)Xw - ∆(y)(1_n*w0) - ξ}
+    # -> {-∆(y)Xw - y*w0 - ξ ⪯ -1_n}
+    # Thus G2 = [ −Δ(y)X  -y  -I_n ]
+    # Thus h2 = -1_n
     G2 = np.hstack([
         -(y * X),
         -y,
         -np.eye(n),
     ])
-
-    # TODO: h
     h2 = -np.ones((n, 1))
 
+    # Combine both groups into Gu ⪯ h
+    G = np.vstack([G1, G2])
+    h = np.vstack([h1, h2])
+
+    # QP solver: cvxopt.solvers.qp(P, q, G, h)
+    # NumPy arrays -> CVXOPT matrices
+    result = solvers.qp(
+        matrix(P),
+        matrix(q),
+        matrix(G),
+        matrix(h),
+        options={"show_progress": False},
+    )
+
+    if result["status"] != "optimal":
+        raise RuntimeError(
+            f"Hinge optimization failed: {result['status']}"
+        )
+
+    # Converts it to a flat NumPy array:
+    # [w_1, ..., w_d, w0, ξ_1, ..., ξ_n]
+    u = np.asarray(result["x"]).reshape(-1)
+
+    # Returns the first d-entries - feature weights.
+    w = u[:d].reshape(d, 1)
+    
+    # Returns entry d+1 - the intercept.
+    w0 = float(u[d])
 
     # TODO: The rest of this fuckass assignment.
     w = np.zeros_like((d,1))
