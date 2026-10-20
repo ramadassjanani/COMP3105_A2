@@ -150,10 +150,7 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
     
     # Returns entry d+1 - the intercept.
     w0 = float(u[d])
-
-    # TODO: The rest of this fuckass assignment.
-    w = np.zeros_like((d,1))
-    w0 = 0
+    
     return w, w0
 
 #Question 1 (C)
