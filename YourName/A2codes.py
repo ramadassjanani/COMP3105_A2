@@ -200,8 +200,8 @@ def synExperimentsRegularize():
                 train_acc_hinge[i, j, r] = np.mean(np.where(train_class == ytrain, 1, 0))
                 test_acc_hinge[i, j, r] = np.mean(np.where(test_class == ytest, 1, 0))
     # TODO: compute the average accuracies over runs
-    train_acc_all = np.concatenate(train_acc_sq_hinge, train_acc_hinge, axis=1)
-    test_acc_all = np.concatenate(test_acc_sq_hinge, test_acc_hinge, axis=1)
+    train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
+    test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
     
     train_acc_all = np.mean(train_acc_all,2)
     test_acc_all = np.mean(test_acc_all, 2)
