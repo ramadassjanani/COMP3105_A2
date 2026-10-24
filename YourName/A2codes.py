@@ -159,7 +159,11 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
 #w0 = scalar intercept 
 #Returns m x 1 prediction vector
 def classify(Xtest, w, w0):
+    # Linear predictions: z_hat = Xtest w + w0.
     prediction = np.sign((Xtest @ w) + w0)
+    
+    # Predict +1 for nonnegative values, including exactly zero.
+    # Predict -1 for negative values.
     return np.where(prediction == 0, 1, prediction)
 
 #Question 1 (D)
@@ -173,9 +177,10 @@ def synExperimentsRegularize():
     test_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
     train_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
     test_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
+    
     # TODO: Change the following random seed to your GROUP ID
     # (the XX in A2-XX on Brightspace)
-    np.random.seed(0)
+    np.random.seed(50)
 
     for r in range(n_runs):
         for i, lamb in enumerate(lamb_list):
@@ -189,16 +194,17 @@ def synExperimentsRegularize():
                 test_class = classify(Xtest, w, w0)
 
                 #Compute Train and Test Accuracy
-                train_acc_sq_hinge[i, j, r] = np.mean(np.where(train_class == ytrain, 1, 0))
-                test_acc_sq_hinge[i, j, r] = np.mean(np.where(test_class == ytest, 1, 0))
+                train_acc_sq_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
+                test_acc_sq_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
 
                 w, w0 = minHinge(Xtrain, ytrain, lamb)
                 train_class = classify(Xtrain, w, w0)
                 test_class = classify(Xtest, w, w0)
                 
                 #Compute Train and Test Accuracy
-                train_acc_hinge[i, j, r] = np.mean(np.where(train_class == ytrain, 1, 0))
-                test_acc_hinge[i, j, r] = np.mean(np.where(test_class == ytest, 1, 0))
+                train_acc_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
+                test_acc_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
+    
     # TODO: compute the average accuracies over runs
     train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
     test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
