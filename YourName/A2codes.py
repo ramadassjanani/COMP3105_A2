@@ -281,6 +281,7 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
     return a, a0
 
+# (b): Implement adjHinge
 def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
     n, d = X.shape
     #P, q, G, h
@@ -331,6 +332,8 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
 def adjClassify(Xtest, a, a0, X, kernel_func):
     prediction = np.sign((kernel_func(Xtest, X) @ a) + a0)
     return np.where(prediction == 0, 1, prediction)
+
+# (d): TODO synthetic experiemtns
 
 def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     pass
