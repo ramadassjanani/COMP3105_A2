@@ -3,7 +3,9 @@ from scipy.optimize import minimize
 from cvxopt import matrix, solvers
 from A2helpers import generateData
 
-# Question 1 (a): Implement minSqHinge
+# Question 1: Binary Classification (Primal Form)
+
+# (a): Implement minSqHinge
 def _sq_hinge_objective_and_gradient(params, X, y, lamb):
     d = X.shape[1]
 
@@ -77,7 +79,7 @@ def minSqHinge(X, y, lamb):
 
     return w, w0
 
-# Question 1 (b): Implement minHinge
+# (b): Implement minHinge
 def minHinge(X, y, lamb, stabilizer=1e-5):
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).reshape(-1, 1)
@@ -153,7 +155,7 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
 
     return w, w0
 
-#Question 1 (C)
+# (c): Implement classify
 #Xtest = m x d test matrix
 #w = d x 1 vector of weights/params
 #w0 = scalar intercept 
@@ -166,7 +168,7 @@ def classify(Xtest, w, w0):
     # Predict -1 for negative values.
     return np.where(prediction == 0, 1, prediction)
 
-#Question 1 (D)
+# (d): Implement synExperimentsRegularize
 def synExperimentsRegularize():
     n_runs = 100
     n_train = 100
@@ -219,6 +221,8 @@ def synExperimentsRegularize():
     return train_acc_all, test_acc_all
 
 
+# Question 2: Binary Classification (Adjoint Form)
+# (a): Implement adjSqHinge
 def adjSqHinge(X, y, lamb, kernel_func):
     n, d = X.shape
 
@@ -277,6 +281,8 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
     return a, a0
 
+
+# (c): Implement adjClassify
 def adjClassify(Xtest, a, a0, X, kernel_func):
     prediction = np.sign((kernel_func(Xtest, X) @ a) + a0)
     return np.where(prediction == 0, 1, prediction)
