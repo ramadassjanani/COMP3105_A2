@@ -150,7 +150,7 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
     
     # Returns entry d+1 - the intercept.
     w0 = float(u[d])
-    
+
     return w, w0
 
 #Question 1 (C)
@@ -209,7 +209,7 @@ def synExperimentsRegularize():
     train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
     test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
     
-    train_acc_all = np.mean(train_acc_all,2)
+    train_acc_all = np.mean(train_acc_all, 2)
     test_acc_all = np.mean(test_acc_all, 2)
     
     #TODO: combine accuracies (sq_hinge and hinge)
@@ -218,4 +218,64 @@ def synExperimentsRegularize():
 
 
 def adjSqHinge(X, y, lamb, kernel_func):
-    pass
+    n, d = X.shape
+
+    X = np.asarray(X, dtype=float)
+
+    y = np.asarray(y, dtype=float).reshape(-1)
+
+    u = np.zeros(n + 1)
+
+    K = kernel_func(X, X)
+
+    def adjSqHingeObjFunc(params, X, y, lamb):
+        n, d = X.shape
+
+        a = params[:n]
+        a0 = params[n]
+
+        m_i = y * ((K @ a) + a0)
+
+        fst = np.sum(np.maximum(0.0, 1.0 - m_i) ** 2)
+
+        snd = (lamb/2) * a.T @ K @ a
+
+        J = fst + snd
+
+        return J
+
+    def adjSqHingeGrad(params, X, y, lamb):
+        n, d = X.shape #(100, 2)
+        
+        a = params[:n]
+        a0 = params[n]
+        
+        m_i = y * ((K @ a) + a0)
+
+        margin = np.maximum(0.0, 1.0 - m_i)
+        
+        grad_a = -2.0 * ((margin * y) @ K)
+        
+        grad_a += (lamb/2) * ((K @ a) + (a.T @ K))
+        
+        grad_a0 = np.sum(-2.0 * margin * y)
+        
+        return np.concatenate((grad_a, grad_a0.reshape(-1)), axis=0)
+
+    result = minimize(
+        fun= adjSqHingeObjFunc,
+        x0 = u,
+        args = (X, y, lamb),
+        jac=adjSqHingeGrad,
+    )
+
+    a = result.x[:n].reshape(n, 1)
+    a0 = float(result.x[n])
+    #print(a, a0)
+
+    return a, a0
+
+def adjClassify(Xtest, a, a0, X, kernel_func):
+    prediction = np.sign((kernel_func(Xtest, X) @ a) + a0)
+    return np.where(prediction == 0, 1, prediction)
+
