@@ -171,8 +171,10 @@ def synExperimentsRegularize():
     n_runs = 100
     n_train = 100
     n_test = 1000
+    
     lamb_list = [0.001, 0.01, 0.1, 1.]
     gen_model_list = [1, 2, 3]
+    
     train_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
     test_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
     train_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
@@ -194,16 +196,16 @@ def synExperimentsRegularize():
                 test_class = classify(Xtest, w, w0)
 
                 #Compute Train and Test Accuracy
-                train_acc_sq_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
-                test_acc_sq_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
+                train_acc_sq_hinge[i, j, r] = np.mean((train_class == ytrain))
+                test_acc_sq_hinge[i, j, r] = np.mean(test_class == ytest)
 
                 w, w0 = minHinge(Xtrain, ytrain, lamb)
                 train_class = classify(Xtrain, w, w0)
                 test_class = classify(Xtest, w, w0)
                 
                 #Compute Train and Test Accuracy
-                train_acc_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
-                test_acc_hinge[i, j, r] = np.mean((train_class == ytrain).astype(int))
+                train_acc_hinge[i, j, r] = np.mean((train_class == ytrain))
+                test_acc_hinge[i, j, r] = np.mean(test_class == ytest)
     
     # TODO: compute the average accuracies over runs
     train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
