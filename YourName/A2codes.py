@@ -363,7 +363,7 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
         )'''
 
     # Converts it to a flat NumPy array:
-    # [α_1, ..., α_d, α_0, ξ_1, ..., ξ_n]
+    # [α_1, ..., α_n, α_0, ξ_1, ..., ξ_n]
     u = np.asarray(result["x"]).reshape(-1)
 
     # Returns the first d-entries - feature weights.
@@ -463,20 +463,18 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     q = np.ones(n)
     # print(triangleY.shape, K.shape)
     
-    # Constraint 1: {ξ ⪰ 0_n} -> {-ξ <= 0_n}
+    # Constraint 1: -α <= 0_n
     G1 = -1.0 * np.ones((n, n))
 
+    # Constraint 2: α <= 1_n
     G2 = np.ones((n, n))
 
+    # Constraint 3: α^T @ y <= 0
     G3 = y.T
 
+    # Constraint 4: -α^T @ y <= 0
     G4 = -1.0 * y.T
     
-    # Constraint 2:
-    # 1n - Δ(y)(Kα + (α_0)(1n))            ⪯ ξ
-    # -Δ(y)(Kα + (α_0)(1n)) - ξ            ⪯ -1n
-    # (-Δ(y))(K)(α) + (-Δ(y))(1n)(α_0) - ξ ⪯ -1n
-    # -Δ(y)K α - y*α_0 - ξ                 ⪯ -1n
     G = np.concatenate((G1, G2, G3, G4), axis = 0)
 
     h = np.concatenate((np.zeros(n), np.ones(n), [0], [0]), axis = 0)
@@ -498,10 +496,10 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
         )'''
 
     # Converts it to a flat NumPy array:
-    # [α_1, ..., α_d, α_0, ξ_1, ..., ξ_n]
+    # [α_1, ..., α_n]
     u = np.asarray(result["x"]).reshape(-1)
 
-    # Returns the first d-entries - feature weights.
+    # Returns the first n-entries - feature weights.
     a = u[:n].reshape(n, 1)
     
     # Returns entry d+1 - the intercept.
