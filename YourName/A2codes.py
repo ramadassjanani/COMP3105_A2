@@ -397,6 +397,7 @@ def synExperimentsKernel():
         lambda X1, X2: gaussKernel(X1, X2, 0.5),
     ]
 
+    # Used to checks where errors may be found in the try/except
     kernel_names = [
         "Linear",
         "Poly(d=2)",
@@ -437,17 +438,6 @@ def synExperimentsKernel():
 
                 # Train models using hinge loss on the same datasets.
                 #a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
-
-                try:
-                    a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
-                except RuntimeError as error:
-                    raise RuntimeError(
-                        f"Q2(d) hinge failed: run={r + 1}/{n_runs}, "
-                        f"kernel={kernel_names[i]}, model={gen_model}, "
-                        f"lambda={lamb}. {error}"
-                    ) from error
-
-                '''
                 try:
                     a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
                 except RuntimeError as error:
@@ -459,8 +449,6 @@ def synExperimentsKernel():
                         f"lambda={lamb}. "
                         f"Details: {error}"
                     ) from error
-                '''
-
 
                 # TODO: compute accuracy on training and test set
                 train_acc_hinge[i, j, r] = np.mean(
@@ -472,21 +460,15 @@ def synExperimentsKernel():
 
     # TODO: compute the average accuracies over runs
     # TODO: combine accuracies (sq_hinge and hinge)
+    train_acc = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
+    test_acc = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
 
-    # Combine columns: SqHinge Models 1-3, then Hinge Models 1-3.
-    train_acc = np.concatenate(
-        (train_acc_sq_hinge, train_acc_hinge), axis=1
-    )
-    test_acc = np.concatenate(
-        (test_acc_sq_hinge, test_acc_hinge), axis=1
-    )
-
-    # Average across the 10 runs: (5, 6, 10) becomes (5, 6).
-    train_acc_all = np.mean(train_acc, axis=2)
-    test_acc_all = np.mean(test_acc, axis=2)
+    # Average across the 10 runs:
+    train_acc_avg = np.mean(train_acc, axis=2)
+    test_acc_avg = np.mean(test_acc, axis=2)
 
     # TODO: return 5-by-6 train accuracy and 5-by-6 test accuracy
-    return train_acc_all, test_acc_all
+    return train_acc_avg, test_acc_avg
 
 # Question 3 (5%) Binary Classification (SVM Dual Form)
 # (a): Implement dualHinge
