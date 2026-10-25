@@ -205,18 +205,23 @@ def main():
             np.testing.assert_array_equal(y, y_before)
             print(f"PASS: {trainer.__name__}; w={w.ravel()}, w0={w0:.6f}")
 
+    # ============================================
+
     print("\n" + "=" * 78)
     print("Q1(d): Full regularization experiments")
     print("=" * 78)
-    print("100 runs; 100 training examples; 1000 test examples per dataset.")
+
+    print("\n100 runs; 100 training examples; 1000 test examples per dataset.")
     print("4 lambda values x 3 generative models x 2 losses x 100 runs = 2400 fits.")
-    print("Calling your function unchanged; using the seed inside A2codes.py.")
+
+    print("\nCalling your function unchanged; using the seed inside A2codes.py.")
     print("Your function does not report individual runs, so this stage may be quiet.")
     print("Small inputs were printed above; the full experiment datasets are local to your function.")
+
     started = time.perf_counter()
     train_acc, test_acc = A2codes.synExperimentsRegularize()
     elapsed = time.perf_counter() - started
-    print(f"Experiment completed in {elapsed:.2f} seconds.")
+    print(f"\nExperiment completed in {elapsed:.2f} seconds.")
 
     for name, table in (("Training", train_acc), ("Test", test_acc)):
         assert isinstance(table, np.ndarray), f"{name}: expected a NumPy array"
