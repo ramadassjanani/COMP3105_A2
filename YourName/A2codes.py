@@ -575,34 +575,33 @@ def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
     # TODO: shuffle the indices and divide them using np.array_split
     indices = np.arange(X.shape[0])
     shuffledX = np.random.permutation(np.concatenate((X, y), axis = 1))
-    splits = np.array_split(shuffledX, k)
     
     for i, lamb in enumerate(lamb_list):
         for j, kernel_func in enumerate(kernel_list):
             for l in range(k):
                 folds = np.array_split(shuffledX, k)
 
-                Xtrain = folds[l][:, :-1]
-                ytrain = folds[l][:, -1]
+                Xval = folds[l][:, :-1]
+                yval = folds[l][:, -1]
 
                 folds.pop(l)
 
-                valData = np.concatenate(folds)
+                trainData = np.concatenate(folds)
 
-                Xval = valData[:, :-1]
-                yval = valData[:, -1]
+                Xtrain = trainData[:, :-1]
+                ytrain = trainData[:, -1]
 
                 a, b = dualHinge(Xtrain, ytrain, lamb, kernel_func)
                 yhat = dualClassify(Xval, a, b, Xtrain, ytrain, lamb, kernel_func)
 
-                cv_acc[l, i, j] = np.mean(yval == yhat)
+                cv_acc[l, i, j] = np.mean(yval.reshape(-1) == yhat.reshape(-1))
 
     # TODO: compute the average accuracies over k folds
     kFoldAcc = np.mean(cv_acc, axis = 0)
     # TODO: identify the best lamb and kernel function
     best = np.argmax(kFoldAcc)
-    best_lamb = lamb_list[best // len(lamb_list)]
-    best_kernel = kernel_list[best % len(lamb_list)]
+    best_lamb = lamb_list[best // len(kernel_list)]
+    best_kernel = kernel_list[best % len(kernel_list)]
 
     # TODO: return a "len(lamb_list)-by-len(kernel_list)" accuracy variable,
     #       the best lamb and the best kernel
