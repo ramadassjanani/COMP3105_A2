@@ -281,9 +281,65 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
     return a, a0
 
+# (b): Implement adjHinge
+def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
+    n, d = X.shape
+    #P, q, G, h
+
+    triangleY = np.diag(y.reshape(-1))
+    print(triangleY)
+
+    K = kernel_func(X, X)
+
+    q = np.concatenate((np.zeros(n + 1), np.ones(n)))
+    print(triangleY.shape, K.shape)
+    G1 = np.concatenate((np.zeros((n,n + 1)), -1 * np.eye(n)), axis = 1)
+    G2 = np.concatenate((- 1.0 * triangleY @ K, -1.0 * triangleY @ np.ones((n, 1)), - 1.0 * np.eye(n)), axis = 1)
+    G = np.concatenate((G1, G2), axis = 0)
+
+    h = np.concatenate((np.zeros(n), -1.0 * np.ones(n)), axis = 0)
+
+    P1 = np.concatenate((lamb * K, np.zeros((n, 1 + n))), axis = 1)
+    P2 = np.zeros((1 + n, n + 1 + n))
+    P = np.concatenate((P1, P2), axis = 0) + (stabilizer * np.eye(n + 1 + n))
+
+    result = solvers.qp(
+        matrix(P),
+        matrix(q),
+        matrix(G),
+        matrix(h),
+        options={"show_progress": False},
+    )
+
+    if result["status"] != "optimal":
+        raise RuntimeError(
+            f"Hinge optimization failed: {result['status']}"
+        )
+
+    # Converts it to a flat NumPy array:
+    # [w_1, ..., w_d, w0, ξ_1, ..., ξ_n]
+    u = np.asarray(result["x"]).reshape(-1)
+
+    # Returns the first d-entries - feature weights.
+    a = u[:n].reshape(n, 1)
+    
+    # Returns entry d+1 - the intercept.
+    a0 = float(u[n])
+
+    return a, a0
 
 # (c): Implement adjClassify
 def adjClassify(Xtest, a, a0, X, kernel_func):
     prediction = np.sign((kernel_func(Xtest, X) @ a) + a0)
     return np.where(prediction == 0, 1, prediction)
 
+# (d): TODO synthetic experiemtns
+
+def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
+    pass
+
+def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
+    pass
+
+def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
+    pass
