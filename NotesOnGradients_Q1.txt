@@ -14,6 +14,7 @@ gradients with respect to w and w0:
 ∇ J(w, w0) =    ⌈ ∇w J(w, w0)   ⌉
                 ⌊ ∂J(w, w0)/∂w0 ⌋
 
+Gradient with respect to w:
 ∇w J(w, w0) = ∇w [SumOfSqrdHingeLoss] + λw
 
 ∂J(w, w0)/∂w0 = ∂[SumOfSqrdHingeLoss]/∂w0

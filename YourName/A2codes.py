@@ -97,7 +97,7 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
     # Adds a small value to the diagonal for numerical stability.
     P = P + stabilizer * np.eye(n_params)
 
-    # Linear term: q^T u = xi_1 + ... + xi_n.
+    # Linear term: q^T u = ξ_1 + ... + ξ_n.
     q = np.zeros((n_params, 1))
     q[d + 1:, 0] = 1.0
 
@@ -224,6 +224,19 @@ def synExperimentsRegularize():
 # Question 2: Binary Classification (Adjoint Form)
 # (a): Implement adjSqHinge
 def adjSqHinge(X, y, lamb, kernel_func):
+    ''' Just to make it look more organized
+        X = np.asarray(X, dtype=float)
+        y = np.asarray(y, dtype=float).reshape(-1)
+
+        n, d = X.shape
+
+        # Joint parameters: [alpha; alpha_0].
+        u = np.zeros(n + 1)
+
+        # Kernel matrix comparing all training examples.
+        K = kernel_func(X, X)
+    '''
+    
     n, d = X.shape
 
     X = np.asarray(X, dtype=float)
@@ -242,28 +255,39 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
         m_i = y * ((K @ a) + a0)
 
+        # Sum of squared-hinge losses.
         fst = np.sum(np.maximum(0.0, 1.0 - m_i) ** 2)
 
+        # L2 Regularization
         snd = (lamb/2) * a.T @ K @ a
 
+        # objective
         J = fst + snd
 
         return J
 
     def adjSqHingeGrad(params, X, y, lamb):
+        # you've alrdy initiated this from above
+        # i dont think this is is needed
         n, d = X.shape #(100, 2)
         
         a = params[:n]
         a0 = params[n]
-        
+
         m_i = y * ((K @ a) + a0)
 
+        # m_i = margin, this line is hinge loss
+        # L4-Slide17 -> hingeLoss = max(0, 1 - m_i)
+        # hingeLoss = np.maximum(0.0, 1.0 - margins)
         margin = np.maximum(0.0, 1.0 - m_i)
-        
+
+        # Loss gradient with respect to alpha.
         grad_a = -2.0 * ((margin * y) @ K)
         
+        # Adds the derivative of (λ/2) * α^T K α.
         grad_a += (lamb/2) * ((K @ a) + (a.T @ K))
         
+        # The intercept has no regularization term.
         grad_a0 = np.sum(-2.0 * margin * y)
         
         return np.concatenate((grad_a, grad_a0.reshape(-1)), axis=0)
@@ -275,6 +299,16 @@ def adjSqHinge(X, y, lamb, kernel_func):
         jac=adjSqHingeGrad,
     )
 
+    '''
+    Add error message?
+
+    if not result.success:
+        raise RuntimeError(
+            f"Adjoint squared-hinge optimization failed: {result.message}"
+        )
+    
+    '''
+
     a = result.x[:n].reshape(n, 1)
     a0 = float(result.x[n])
     #print(a, a0)
@@ -283,25 +317,56 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
 # (b): Implement adjHinge
 def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
+
+    '''
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float).reshape(-1, 1)
+    '''
+    
     n, d = X.shape
     #P, q, G, h
 
     triangleY = np.diag(y.reshape(-1))
-    print(triangleY)
+    # print(triangleY)
 
     K = kernel_func(X, X)
 
+    # Joint parameters: u = [α; α_0; ξ].
+    # Linear term: q^T u = sum of ξ_i.
     q = np.concatenate((np.zeros(n + 1), np.ones(n)))
-    print(triangleY.shape, K.shape)
+    # print(triangleY.shape, K.shape)
+    
+    # Constraint 1: {ξ ⪰ 0_n} -> {-ξ <= 0_n}
     G1 = np.concatenate((np.zeros((n,n + 1)), -1 * np.eye(n)), axis = 1)
-    G2 = np.concatenate((- 1.0 * triangleY @ K, -1.0 * triangleY @ np.ones((n, 1)), - 1.0 * np.eye(n)), axis = 1)
+    
+    # Constraint 2:
+    # 1n - Δ(y)(Kα + (α_0)(1n))            ⪯ ξ
+    # -Δ(y)(Kα + (α_0)(1n)) - ξ            ⪯ -1n
+    # (-Δ(y))(K)(α) + (-Δ(y))(1n)(α_0) - ξ ⪯ -1n
+    # -Δ(y)K α - y*α_0 - ξ                 ⪯ -1n
+    G2 = np.concatenate(
+        (
+            - 1.0 * triangleY @ K,
+            -1.0 * triangleY @ np.ones((n, 1)),
+            - 1.0 * np.eye(n)
+        ),
+        axis = 1
+    )
+    
+    
     G = np.concatenate((G1, G2), axis = 0)
-
     h = np.concatenate((np.zeros(n), -1.0 * np.ones(n)), axis = 0)
 
+    # Quadratic term: (λ/2) * α^T K α.
     P1 = np.concatenate((lamb * K, np.zeros((n, 1 + n))), axis = 1)
     P2 = np.zeros((1 + n, n + 1 + n))
     P = np.concatenate((P1, P2), axis = 0) + (stabilizer * np.eye(n + 1 + n))
+
+    '''
+    Numerical issue:  positive stabilizer to the diagonal required
+    # Adds a small value to the diagonal to ensure numerical stability.
+    P = P + stabilizer * np.eye(2 * n + 1)
+    '''
 
     result = solvers.qp(
         matrix(P),
@@ -317,7 +382,7 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
         )
 
     # Converts it to a flat NumPy array:
-    # [w_1, ..., w_d, w0, ξ_1, ..., ξ_n]
+    # [α_1, ..., α_d, α_0, ξ_1, ..., ξ_n]
     u = np.asarray(result["x"]).reshape(-1)
 
     # Returns the first d-entries - feature weights.
@@ -331,6 +396,8 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
 # (c): Implement adjClassify
 def adjClassify(Xtest, a, a0, X, kernel_func):
     prediction = np.sign((kernel_func(Xtest, X) @ a) + a0)
+    
+    # Predict +1 when the linear prediction is exactly zero.
     return np.where(prediction == 0, 1, prediction)
 
 # (d): TODO synthetic experiemtns
