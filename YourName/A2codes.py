@@ -573,7 +573,6 @@ def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
     np.random.seed(50)
     
     # TODO: shuffle the indices and divide them using np.array_split
-    indices = np.arange(X.shape[0])
     shuffledX = np.random.permutation(np.concatenate((X, y), axis = 1))
     
     for i, lamb in enumerate(lamb_list):
