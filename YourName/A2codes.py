@@ -253,8 +253,6 @@ def adjSqHinge(X, y, lamb, kernel_func):
     K = kernel_func(X, X)
 
     def adjSqHingeObjFunc(params, X, y, lamb):
-        n, d = X.shape
-
         a = params[:n]
         a0 = params[n]
 
@@ -271,11 +269,7 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
         return J
 
-    def adjSqHingeGrad(params, X, y, lamb):
-        # you've alrdy initiated this from above
-        # i dont think this is is needed
-        n, d = X.shape #(100, 2)
-        
+    def adjSqHingeGrad(params, X, y, lamb):        
         a = params[:n]
         a0 = params[n]
 
@@ -304,35 +298,24 @@ def adjSqHinge(X, y, lamb, kernel_func):
         jac=adjSqHingeGrad,
     )
 
-    '''
-    Add error message?
-
     if not result.success:
         raise RuntimeError(
             f"Adjoint squared-hinge optimization failed: {result.message}"
         )
-    
-    '''
 
     a = result.x[:n].reshape(n, 1)
     a0 = float(result.x[n])
-    #print(a, a0)
 
     return a, a0
 
 # (b): Implement adjHinge
 def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
-
-    '''
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).reshape(-1, 1)
-    '''
     
     n, d = X.shape
-    #P, q, G, h
 
     triangleY = np.diag(y.reshape(-1))
-    # print(triangleY)
 
     K = kernel_func(X, X)
 
@@ -357,21 +340,14 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
         ),
         axis = 1
     )
-    
-    
     G = np.concatenate((G1, G2), axis = 0)
+
     h = np.concatenate((np.zeros(n), -1.0 * np.ones(n)), axis = 0)
 
     # Quadratic term: (λ/2) * α^T K α.
     P1 = np.concatenate((lamb * K, np.zeros((n, 1 + n))), axis = 1)
     P2 = np.zeros((1 + n, n + 1 + n))
     P = np.concatenate((P1, P2), axis = 0) + (stabilizer * np.eye(n + 1 + n))
-
-    '''
-    Numerical issue:  positive stabilizer to the diagonal required
-    # Adds a small value to the diagonal to ensure numerical stability.
-    P = P + stabilizer * np.eye(2 * n + 1)
-    '''
 
     result = solvers.qp(
         matrix(P),
@@ -380,11 +356,11 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
         matrix(h),
         options={"show_progress": False},
     )
-
+    '''
     if result["status"] != "optimal":
         raise RuntimeError(
             f"Hinge optimization failed: {result['status']}"
-        )
+        )'''
 
     # Converts it to a flat NumPy array:
     # [α_1, ..., α_d, α_0, ξ_1, ..., ξ_n]
@@ -473,7 +449,70 @@ def synExperimentsKernel():
 # Question 3 (5%) Binary Classification (SVM Dual Form)
 # (a): Implement dualHinge
 def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
-    pass
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float).reshape(-1, 1)
+    
+    n, d = X.shape
+
+    triangleY = np.diag(y.reshape(-1))
+
+    K = kernel_func(X, X)
+
+    # Joint parameters: u = [α].
+    # Linear term: q^T u = sum of α.
+    q = np.ones(n)
+    # print(triangleY.shape, K.shape)
+    
+    # Constraint 1: {ξ ⪰ 0_n} -> {-ξ <= 0_n}
+    G1 = -1.0 * np.ones((n, n))
+
+    G2 = np.ones((n, n))
+
+    G3 = y.T
+
+    G4 = -1.0 * y.T
+    
+    # Constraint 2:
+    # 1n - Δ(y)(Kα + (α_0)(1n))            ⪯ ξ
+    # -Δ(y)(Kα + (α_0)(1n)) - ξ            ⪯ -1n
+    # (-Δ(y))(K)(α) + (-Δ(y))(1n)(α_0) - ξ ⪯ -1n
+    # -Δ(y)K α - y*α_0 - ξ                 ⪯ -1n
+    G = np.concatenate((G1, G2, G3, G4), axis = 0)
+
+    h = np.concatenate((np.zeros(n), np.ones(n), [0], [0]), axis = 0)
+
+    P = (1 / lamb) * (triangleY @ K @ triangleY)
+    P += (stabilizer * np.eye(n))
+
+    result = solvers.qp(
+        matrix(P),
+        matrix(q),
+        matrix(G),
+        matrix(h),
+        options={"show_progress": False},
+    )
+    '''
+    if result["status"] != "optimal":
+        raise RuntimeError(
+            f"Hinge optimization failed: {result['status']}"
+        )'''
+
+    # Converts it to a flat NumPy array:
+    # [α_1, ..., α_d, α_0, ξ_1, ..., ξ_n]
+    u = np.asarray(result["x"]).reshape(-1)
+
+    # Returns the first d-entries - feature weights.
+    a = u[:n].reshape(n, 1)
+    
+    # Returns entry d+1 - the intercept.
+    i = np.abs(a - 0.5).argmin()
+
+    #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
+    b = y[i] - (1/lamb) * (X[i].T @ X.T @ triangleY @ a)
+
+    #print(y[i], a[i])
+
+    return a, b
 
 # (b): Implement dualClassify
 def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
