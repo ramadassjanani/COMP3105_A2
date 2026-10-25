@@ -459,10 +459,11 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     K = kernel_func(X, X)
 
     # Joint parameters: u = [α].
-    # Linear term: q^T u = sum of α.
+    # Linear term: q^T u = -sum(α_i).
     q = np.ones(n)
     # print(triangleY.shape, K.shape)
     
+    # Constraint 1: 0_n ⪯ α ⪯ 1_n
     # Constraint 1: {ξ ⪰ 0_n} -> {-ξ <= 0_n}
     G1 = -1.0 * np.ones((n, n))
 
@@ -516,7 +517,32 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
 
 # (b): Implement dualClassify
 def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
-    pass
+    X = np.asarray(X, dtype=float)
+    y = np.asarray(y, dtype=float).reshape(-1, 1)
+
+    a = np.asarray(a, dtype=float).reshape(-1, 1)
+
+    Xtest = np.asarray(Xtest, dtype=float)
+
+    # Was made to reduce line lenth
+    # Is just the kernal function
+    # Comparisons between test & training examples
+    kFunc = kernel_func(Xtest, X)
+
+    # We know that
+    # ŷ = sign(ẑ) -> ŷ_test = sign(ẑ)
+
+    # To predict on the whole test dataset:
+    # ŷ_test = sign ( (1/λ) * kernel_func(Xtest, X) Δ(y)α* + b* )
+    
+    # Thus, ẑ = (1/λ) * kernel_func(Xtest, X) Δ(y)α* + b*
+    z =  (1.0 / lamb) * (kFunc @ (y * a)) + b
+
+    # Predicts +1 for z >= 0
+    # Predicts -1 for x < 0
+    yhat = np.where(z >= 0.0, 1, -1)
+
+    return yhat
 
 # (c): cvMnist
 def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
