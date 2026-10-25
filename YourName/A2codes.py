@@ -1,7 +1,12 @@
 import numpy as np
 from scipy.optimize import minimize
 from cvxopt import matrix, solvers
-from A2helpers import generateData
+from A2helpers import (
+    generateData,
+    linearKernel,
+    polyKernel,
+    gaussKernel,
+)
 
 # Question 1: Binary Classification (Primal Form)
 
@@ -230,7 +235,7 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
         n, d = X.shape
 
-        # Joint parameters: [alpha; alpha_0].
+        # Joint parameters: [α; α_0].
         u = np.zeros(n + 1)
 
         # Kernel matrix comparing all training examples.
@@ -281,7 +286,7 @@ def adjSqHinge(X, y, lamb, kernel_func):
         # hingeLoss = np.maximum(0.0, 1.0 - margins)
         margin = np.maximum(0.0, 1.0 - m_i)
 
-        # Loss gradient with respect to alpha.
+        # Loss gradient with respect to α.
         grad_a = -2.0 * ((margin * y) @ K)
         
         # Adds the derivative of (λ/2) * α^T K α.
@@ -316,7 +321,7 @@ def adjSqHinge(X, y, lamb, kernel_func):
     return a, a0
 
 # (b): Implement adjHinge
-def adjHinge(X, y, lamb, kernel_func, stabilizer = 0.00005):
+def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
 
     '''
     X = np.asarray(X, dtype=float)
@@ -400,13 +405,80 @@ def adjClassify(Xtest, a, a0, X, kernel_func):
     # Predict +1 when the linear prediction is exactly zero.
     return np.where(prediction == 0, 1, prediction)
 
-# (d): TODO synthetic experiemtns
+# (d): Implement synExperimentsKernel
+def synExperimentsKernel():
+    n_runs = 10
+    n_train = 100
+    n_test = 1000
+    lamb = 0.001
+    
+    kernel_list = [
+        linearKernel,
+        lambda X1, X2: polyKernel(X1, X2, 2),
+        lambda X1, X2: polyKernel(X1, X2, 3),
+        lambda X1, X2: gaussKernel(X1, X2, 1.0),
+        lambda X1, X2: gaussKernel(X1, X2, 0.5),
+    ]
+    
+    gen_model_list = [1, 2, 3]
+    
+    # Axes: kernel, generative model, run.
+    train_acc_sq_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
+    test_acc_sq_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
+    train_acc_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
+    test_acc_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
+    
+    # Changed random seed to 50
+    np.random.seed(50)
+    
+    for r in range(n_runs):
+        for i, kernel in enumerate(kernel_list):
+            for j, gen_model in enumerate(gen_model_list):
+                # Generate separate training and test datasets.
+                Xtrain, ytrain = generateData(n=n_train, gen_model=gen_model)
+                Xtest, ytest = generateData(n=n_test, gen_model=gen_model)
 
+                # Train models using squared-hinge loss in the adjoint form.
+                a, a0 = adjSqHinge(Xtrain, ytrain, lamb, kernel)
+
+                # TODO: compute accuracy on training and test set
+                train_class = adjClassify(Xtrain, a, a0, Xtrain, kernel)
+                test_class = adjClassify(Xtest, a, a0, Xtrain, kernel)
+                train_acc_sq_hinge[i, j, r] = np.mean(train_class == ytrain)
+                test_acc_sq_hinge[i, j, r] = np.mean(test_class == ytest)
+
+                # Train models using hinge loss on the same datasets.
+                a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
+
+                # TODO: compute accuracy on training and test set
+                train_class = adjClassify(Xtrain, a, a0, Xtrain, kernel)
+                test_class = adjClassify(Xtest, a, a0, Xtrain, kernel)
+                train_acc_hinge[i, j, r] = np.mean(train_class == ytrain)
+                test_acc_hinge[i, j, r] = np.mean(test_class == ytest)
+
+    # TODO: compute the average accuracies over runs
+    # TODO: combine accuracies (sq_hinge and hinge)
+
+    # Combine columns: SqHinge Models 1-3, then Hinge Models 1-3.
+    train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge),axis=1)
+    test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge),axis=1)
+
+    # Average across the 10 runs: (5, 6, 10) becomes (5, 6).
+    train_acc_all = np.mean(train_acc_all, axis=2)
+    test_acc_all = np.mean(test_acc_all, axis=2)
+
+    # TODO: return 5-by-6 train accuracy and 5-by-6 test accuracy
+    return train_acc_all, test_acc_all
+
+# Question 3 (5%) Binary Classification (SVM Dual Form)
+# (a): Implement dualHinge
 def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     pass
 
+# (b): Implement dualClassify
 def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
     pass
 
+# (c): cvMnist
 def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
     pass
