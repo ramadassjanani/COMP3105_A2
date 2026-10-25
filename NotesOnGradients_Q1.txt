@@ -1,0 +1,60 @@
+This file explains how we chose our gradients and where they come
+from for Q1.
+
+objective = obj. = SumOfSqrdHingeLoss + L2_Reg = J(w, w0)
+
+J(w, w0) returns a scalar value that tells us the total
+squared-hinge loss plus the L2 regularization penalty.
+
+(w*, w0*) are the input values that minimize the objective function.
+
+To help the optimizer find these input values, we calculate the
+gradients with respect to w and w0:
+
+∇ J(w, w0) =    ⌈ ∇w J(w, w0)   ⌉
+                ⌊ ∂J(w, w0)/∂w0 ⌋
+
+∇w J(w, w0) = ∇w [SumOfSqrdHingeLoss] + λw
+
+∂J(w, w0)/∂w0 = ∂[SumOfSqrdHingeLoss]/∂w0
+
+Regularization depends on w, not w0. Thus we dont solve for
+the Regularization gradient with respect w0.
+
+We know that:
+    z_i = (x_i.T)w + w0
+
+and:
+    ∂z_i/∂w0 = 1
+
+Thus, using the chain rule:
+    ∂L_i/∂w0
+    = (∂L_i/∂z_i) * (∂z_i/∂w0)
+    = (∂L_i/∂z_i) * 1
+
+For the feature weights:
+    ∇w z_i = x_i
+
+Thus:
+    ∇w L_i = (∂L_i/∂z_i) * x_i
+
+For squared-hinge loss:
+    m_i = y_i * z_i
+
+    L_i = L(m_i) = [max(0, 1 - m_i)]²
+
+    ∂L_i/∂z_i = -2 * y_i * max(0, 1 - m_i)
+
+Therefore, the full objective gradients are:
+    ∇w J(w, w0)
+    = ∑ᵢ [(∂L_i/∂z_i) * x_i] + λw
+
+    ∂J(w, w0)/∂w0
+    = ∑ᵢ [∂L_i/∂z_i]
+
+Finally:
+    (w*, w0*) = argmin_{w,w0} J(w,w0)
+              = argmin_{w,w0} [∑ᵢ L(m_i) + R(w)]
+
+where:
+    R(w) = (λ/2) * ||w||₂²
