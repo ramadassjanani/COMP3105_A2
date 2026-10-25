@@ -61,14 +61,13 @@ def minSqHinge(X, y, lamb):
 
     # Turns y into a 1D NumPy array of floating-point numbers
     y = np.asarray(y, dtype=float).reshape(-1)
+    
     d = X.shape[1]
-
-    # Start with all feature weights and the intercept equal to zero.
-    initial_params = np.zeros(d + 1)
 
     result = minimize(
         fun=_sq_hinge_objective_and_gradient,
-        x0=initial_params,
+        # Start with all feature weights and the intercept equal to zero.
+        x0=np.zeros(d + 1),
         args=(X, y, lamb),
         jac=True,
     )
@@ -181,14 +180,15 @@ def synExperimentsRegularize():
     
     lamb_list = [0.001, 0.01, 0.1, 1.]
     gen_model_list = [1, 2, 3]
+
+    # Axes: regularization setting, generative model, run.
+    shape = (len(lamb_list), len(gen_model_list), n_runs)
+    train_acc_sq_hinge = np.zeros(shape)
+    test_acc_sq_hinge = np.zeros(shape)
+    train_acc_hinge = np.zeros(shape)
+    test_acc_hinge = np.zeros(shape)
     
-    train_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
-    test_acc_sq_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
-    train_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
-    test_acc_hinge = np.zeros([len(lamb_list), len(gen_model_list), n_runs])
-    
-    # TODO: Change the following random seed to your GROUP ID
-    # (the XX in A2-XX on Brightspace)
+    # Changed seed to group ##
     np.random.seed(50)
 
     for r in range(n_runs):
@@ -215,13 +215,12 @@ def synExperimentsRegularize():
                 test_acc_hinge[i, j, r] = np.mean(test_class == ytest)
     
     # TODO: compute the average accuracies over runs
+    # TODO: combine accuracies (sq_hinge and hinge)
     train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
     test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
-    
     train_acc_all = np.mean(train_acc_all, 2)
     test_acc_all = np.mean(test_acc_all, 2)
     
-    #TODO: combine accuracies (sq_hinge and hinge)
     # TODO: return 4-by-6 train accuracy and 4-by-6 test accuracy
     return train_acc_all, test_acc_all
 
@@ -229,32 +228,18 @@ def synExperimentsRegularize():
 # Question 2: Binary Classification (Adjoint Form)
 # (a): Implement adjSqHinge
 def adjSqHinge(X, y, lamb, kernel_func):
-    ''' Just to make it look more organized
-        X = np.asarray(X, dtype=float)
-        y = np.asarray(y, dtype=float).reshape(-1)
-
-        n, d = X.shape
-
-        # Joint parameters: [α; α_0].
-        u = np.zeros(n + 1)
-
-        # Kernel matrix comparing all training examples.
-        K = kernel_func(X, X)
-    '''
-    
-    n, d = X.shape
-
     X = np.asarray(X, dtype=float)
-
     y = np.asarray(y, dtype=float).reshape(-1)
 
+    n = X.shape[0]
+
+    # Joint parameters: [α; α_0].
     u = np.zeros(n + 1)
 
+    # Kernel matrix comparing all training examples.
     K = kernel_func(X, X)
-
-    def adjSqHingeObjFunc(params, X, y, lamb):
-        n, d = X.shape
-
+    
+    def adjSqHingeObjFunc(params):
         a = params[:n]
         a0 = params[n]
 
@@ -271,48 +256,36 @@ def adjSqHinge(X, y, lamb, kernel_func):
 
         return J
 
-    def adjSqHingeGrad(params, X, y, lamb):
-        # you've alrdy initiated this from above
-        # i dont think this is is needed
-        n, d = X.shape #(100, 2)
-        
+    def adjSqHingeGrad(params):
         a = params[:n]
         a0 = params[n]
 
         m_i = y * ((K @ a) + a0)
 
-        # m_i = margin, this line is hinge loss
-        # L4-Slide17 -> hingeLoss = max(0, 1 - m_i)
-        # hingeLoss = np.maximum(0.0, 1.0 - margins)
-        margin = np.maximum(0.0, 1.0 - m_i)
+        hingeLoss = np.maximum(0.0, 1.0 - m_i)
 
         # Loss gradient with respect to α.
-        grad_a = -2.0 * ((margin * y) @ K)
+        grad_a = -2.0 * ((hingeLoss * y) @ K)
         
         # Adds the derivative of (λ/2) * α^T K α.
         grad_a += (lamb/2) * ((K @ a) + (a.T @ K))
         
         # The intercept has no regularization term.
-        grad_a0 = np.sum(-2.0 * margin * y)
+        grad_a0 = np.sum(-2.0 * hingeLoss * y)
         
         return np.concatenate((grad_a, grad_a0.reshape(-1)), axis=0)
 
     result = minimize(
         fun= adjSqHingeObjFunc,
         x0 = u,
-        args = (X, y, lamb),
+        # args = (X, y, lamb),
         jac=adjSqHingeGrad,
     )
-
-    '''
-    Add error message?
 
     if not result.success:
         raise RuntimeError(
             f"Adjoint squared-hinge optimization failed: {result.message}"
         )
-    
-    '''
 
     a = result.x[:n].reshape(n, 1)
     a0 = float(result.x[n])
@@ -323,18 +296,25 @@ def adjSqHinge(X, y, lamb, kernel_func):
 # (b): Implement adjHinge
 def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
 
-    '''
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float).reshape(-1, 1)
-    '''
     
-    n, d = X.shape
+    n = X.shape[0]
     #P, q, G, h
 
     triangleY = np.diag(y.reshape(-1))
     # print(triangleY)
 
     K = kernel_func(X, X)
+
+    # Quadratic term: (λ/2) * α^T K α.
+    P1 = np.concatenate((lamb * K, np.zeros((n, 1 + n))), axis = 1)
+    P2 = np.zeros((1 + n, n + 1 + n))
+    
+    # Construct the quadratic-term matrix.
+    P = np.concatenate((P1, P2), axis=0)
+    # Add the required diagonal stabilizer once.
+    P = P + stabilizer * np.eye(2 * n + 1)
 
     # Joint parameters: u = [α; α_0; ξ].
     # Linear term: q^T u = sum of ξ_i.
@@ -362,28 +342,25 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
     G = np.concatenate((G1, G2), axis = 0)
     h = np.concatenate((np.zeros(n), -1.0 * np.ones(n)), axis = 0)
 
-    # Quadratic term: (λ/2) * α^T K α.
-    P1 = np.concatenate((lamb * K, np.zeros((n, 1 + n))), axis = 1)
-    P2 = np.zeros((1 + n, n + 1 + n))
-    P = np.concatenate((P1, P2), axis = 0) + (stabilizer * np.eye(n + 1 + n))
-
-    '''
-    Numerical issue:  positive stabilizer to the diagonal required
-    # Adds a small value to the diagonal to ensure numerical stability.
-    P = P + stabilizer * np.eye(2 * n + 1)
-    '''
-
     result = solvers.qp(
         matrix(P),
         matrix(q),
         matrix(G),
         matrix(h),
-        options={"show_progress": False},
+        kktsolver="ldl",
+        options={
+            "show_progress": False,
+            "maxiters": 200,
+            "refinement": 2,
+        },
     )
 
     if result["status"] != "optimal":
         raise RuntimeError(
-            f"Hinge optimization failed: {result['status']}"
+            "Adjoint hinge optimization failed: "
+            f"status={result['status']}, "
+            f"iterations={result.get('iterations')}, "
+            f"gap={result.get('gap')}"
         )
 
     # Converts it to a flat NumPy array:
@@ -419,14 +396,23 @@ def synExperimentsKernel():
         lambda X1, X2: gaussKernel(X1, X2, 1.0),
         lambda X1, X2: gaussKernel(X1, X2, 0.5),
     ]
+
+    kernel_names = [
+        "Linear",
+        "Poly(d=2)",
+        "Poly(d=3)",
+        "Gauss(sigma=1.0)",
+        "Gauss(sigma=0.5)",
+    ]
     
     gen_model_list = [1, 2, 3]
     
     # Axes: kernel, generative model, run.
-    train_acc_sq_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
-    test_acc_sq_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
-    train_acc_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
-    test_acc_hinge = np.zeros([len(kernel_list), len(gen_model_list), n_runs])
+    shape = (len(kernel_list), len(gen_model_list), n_runs)
+    train_acc_sq_hinge = np.zeros(shape)
+    test_acc_sq_hinge = np.zeros(shape)
+    train_acc_hinge = np.zeros(shape)
+    test_acc_hinge = np.zeros(shape)
     
     # Changed random seed to 50
     np.random.seed(50)
@@ -442,30 +428,62 @@ def synExperimentsKernel():
                 a, a0 = adjSqHinge(Xtrain, ytrain, lamb, kernel)
 
                 # TODO: compute accuracy on training and test set
-                train_class = adjClassify(Xtrain, a, a0, Xtrain, kernel)
-                test_class = adjClassify(Xtest, a, a0, Xtrain, kernel)
-                train_acc_sq_hinge[i, j, r] = np.mean(train_class == ytrain)
-                test_acc_sq_hinge[i, j, r] = np.mean(test_class == ytest)
+                train_acc_sq_hinge[i, j, r] = np.mean(
+                    adjClassify(Xtrain, a, a0, Xtrain, kernel) == ytrain
+                )
+                test_acc_sq_hinge[i, j, r] = np.mean(
+                    adjClassify(Xtest, a, a0, Xtrain, kernel) == ytest
+                )
 
                 # Train models using hinge loss on the same datasets.
-                a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
+                #a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
+
+                try:
+                    a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
+                except RuntimeError as error:
+                    raise RuntimeError(
+                        f"Q2(d) hinge failed: run={r + 1}/{n_runs}, "
+                        f"kernel={kernel_names[i]}, model={gen_model}, "
+                        f"lambda={lamb}. {error}"
+                    ) from error
+
+                '''
+                try:
+                    a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
+                except RuntimeError as error:
+                    raise RuntimeError(
+                        "Q2(d) hinge training failed at "
+                        f"run={r + 1}/{n_runs}, "
+                        f"kernel={kernel_names[i]}, "
+                        f"generative model={gen_model}, "
+                        f"lambda={lamb}. "
+                        f"Details: {error}"
+                    ) from error
+                '''
+
 
                 # TODO: compute accuracy on training and test set
-                train_class = adjClassify(Xtrain, a, a0, Xtrain, kernel)
-                test_class = adjClassify(Xtest, a, a0, Xtrain, kernel)
-                train_acc_hinge[i, j, r] = np.mean(train_class == ytrain)
-                test_acc_hinge[i, j, r] = np.mean(test_class == ytest)
+                train_acc_hinge[i, j, r] = np.mean(
+                    adjClassify(Xtrain, a, a0, Xtrain, kernel) == ytrain
+                )
+                test_acc_hinge[i, j, r] = np.mean(
+                    adjClassify(Xtest, a, a0, Xtrain, kernel) == ytest
+                )
 
     # TODO: compute the average accuracies over runs
     # TODO: combine accuracies (sq_hinge and hinge)
 
     # Combine columns: SqHinge Models 1-3, then Hinge Models 1-3.
-    train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge),axis=1)
-    test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge),axis=1)
+    train_acc = np.concatenate(
+        (train_acc_sq_hinge, train_acc_hinge), axis=1
+    )
+    test_acc = np.concatenate(
+        (test_acc_sq_hinge, test_acc_hinge), axis=1
+    )
 
     # Average across the 10 runs: (5, 6, 10) becomes (5, 6).
-    train_acc_all = np.mean(train_acc_all, axis=2)
-    test_acc_all = np.mean(test_acc_all, axis=2)
+    train_acc_all = np.mean(train_acc, axis=2)
+    test_acc_all = np.mean(test_acc, axis=2)
 
     # TODO: return 5-by-6 train accuracy and 5-by-6 test accuracy
     return train_acc_all, test_acc_all
