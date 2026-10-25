@@ -581,7 +581,7 @@ def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
                 folds = np.array_split(shuffledX, k)
 
                 Xval = folds[l][:, :-1]
-                yval = folds[l][:, -1]
+                yval = folds[l][:, -1:]
 
                 folds.pop(l)
 
