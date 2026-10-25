@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from cvxopt import matrix, solvers
+import pandas as pd
 from A2helpers import (
     generateData,
     linearKernel,
@@ -481,24 +482,18 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
 
     # Joint parameters: u = [α].
     # Linear term: q^T u = -sum(α_i).
-    q = np.ones(n)
+    q = -1.0 * np.ones(n)
     # print(triangleY.shape, K.shape)
     
     # Constraint 1: -α <= 0_n
-    G1 = -1.0 * np.ones((n, n))
+    G1 = -1.0 * np.eye(n)
 
     # Constraint 2: α <= 1_n
-    G2 = np.ones((n, n))
-
-    # Constraint 3: α^T @ y <= 0
-    G3 = y.T
-
-    # Constraint 4: -α^T @ y <= 0
-    G4 = -1.0 * y.T
+    G2 = np.eye(n)
     
-    G = np.concatenate((G1, G2, G3, G4), axis = 0)
+    G = np.concatenate((G1, G2), axis = 0)
 
-    h = np.concatenate((np.zeros(n), np.ones(n), [0], [0]), axis = 0)
+    h = np.concatenate((np.zeros(n), np.ones(n)), axis = 0)
 
     P = (1 / lamb) * (triangleY @ K @ triangleY)
     P += (stabilizer * np.eye(n))
@@ -508,6 +503,8 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
         matrix(q),
         matrix(G),
         matrix(h),
+        A = matrix(y.T),
+        b = matrix(np.zeros(1)),
         options={"show_progress": False},
     )
     '''
@@ -527,7 +524,7 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     i = np.abs(a - 0.5).argmin()
 
     #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
-    b = y[i] - (1/lamb) * (X[i].T @ X.T @ triangleY @ a)
+    b = y[i] - (1/lamb) * (K[i].T @ triangleY @ a)
 
     #print(y[i], a[i])
 
