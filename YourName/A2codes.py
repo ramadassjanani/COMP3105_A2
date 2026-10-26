@@ -341,7 +341,7 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
     # [α_1, ..., α_n, α_0, ξ_1, ..., ξ_n]
     u = np.asarray(result["x"]).reshape(-1)
 
-    # Returns the first d-entries - feature weights.
+    # Returns the first n-adjoint coefficients
     a = u[:n].reshape(n, 1)
     
     # Returns entry d+1 - the intercept.
@@ -483,7 +483,7 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     i = np.abs(a - 0.5).argmin()
 
     #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
-    b = y[i] - (1/lamb) * (K[i].T @ triangleY @ a)
+    b = y[i, 0] - (1.0 / lamb) * (K[i:i + 1, :] @ triangleY @ a)
     b = float(b.item())
 
     return a, b
@@ -512,7 +512,7 @@ def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
     z =  (1.0 / lamb) * (kFunc @ (y * a)) + b
 
     # Predicts +1 for z >= 0
-    # Predicts -1 for x < 0
+    # Predicts -1 for z < 0
     yhat = np.where(z >= 0.0, 1, -1)
 
     return yhat
