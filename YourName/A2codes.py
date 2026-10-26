@@ -101,8 +101,6 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
     q = np.zeros((n_params, 1))
     q[d + 1:, 0] = 1.0
 
-    # Constraint 1: {ξ ⪰ 0_n} -> {-ξ ⪯ 0_n}
-    # Thus h1 = 0_n
     G1 = np.hstack([
         np.zeros((n, d)),   # coefficients of w
         np.zeros((n, 1)),   # coefficient of w0
@@ -110,13 +108,6 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
     ])
     h1 = np.zeros((n, 1))
 
-    # Note to self: ∆(y)(1_n) = y -> Slide-17
-    # Constraint 2: {1_n − ∆(y)(Xw + w0*1n) ⪯ ξ}
-    # -> {− ∆(y)(Xw + w0*1_n) - ξ ⪯ -1_n}
-    # -> {-∆(y)Xw - ∆(y)(1_n*w0) - ξ}
-    # -> {-∆(y)Xw - y*w0 - ξ ⪯ -1_n}
-    # Thus G2 = [ −Δ(y)X  -y  -I_n ]
-    # Thus h2 = -1_n
     G2 = np.hstack([
         -(y * X),
         -y,
@@ -302,14 +293,8 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
     # Linear term: q^T u = sum of ξ_i.
     q = np.concatenate((np.zeros(n + 1), np.ones(n)))
     
-    # Constraint 1: {ξ ⪰ 0_n} -> {-ξ <= 0_n}
     G1 = np.concatenate((np.zeros((n,n + 1)), -1 * np.eye(n)), axis = 1)
     
-    # Constraint 2:
-    # 1n - Δ(y)(Kα + (α_0)(1n))            ⪯ ξ
-    # -Δ(y)(Kα + (α_0)(1n)) - ξ            ⪯ -1n
-    # (-Δ(y))(K)(α) + (-Δ(y))(1n)(α_0) - ξ ⪯ -1n
-    # -Δ(y)K α - y*α_0 - ξ                 ⪯ -1n
     G2 = np.concatenate(
         (
             - 1.0 * triangleY @ K,
@@ -469,10 +454,8 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     # [α_1, ..., α_n]
     u = np.asarray(result["x"]).reshape(-1)
 
-    # Returns the first n-entries - feature weights.
     a = u[:n].reshape(n, 1)
     
-    # Returns entry d+1 - the intercept.
     i = np.abs(a - 0.5).argmin()
 
     b = y[i, 0] - (1.0 / lamb) * (K[i:i + 1, :] @ triangleY @ a)
@@ -489,22 +472,10 @@ def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
 
     Xtest = np.asarray(Xtest, dtype=float)
 
-    # Was made to reduce line lenth
-    # Is just the kernal function
-    # Comparisons between test & training examples
     kFunc = kernel_func(Xtest, X)
 
-    # We know that
-    # ŷ = sign(ẑ) -> ŷ_test = sign(ẑ)
-
-    # To predict on the whole test dataset:
-    # ŷ_test = sign ( (1/λ) * kernel_func(Xtest, X) Δ(y)α* + b* )
-    
-    # Thus, ẑ = (1/λ) * kernel_func(Xtest, X) Δ(y)α* + b*
     z =  (1.0 / lamb) * (kFunc @ (y * a)) + b
 
-    # Predicts +1 for z >= 0
-    # Predicts -1 for z < 0
     yhat = np.where(z >= 0.0, 1, -1)
 
     return yhat
