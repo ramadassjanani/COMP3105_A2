@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from cvxopt import matrix, solvers
-import pandas as pd
 from A2helpers import (
     generateData,
     linearKernel,
