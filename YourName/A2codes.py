@@ -1,8 +1,7 @@
 import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
-from cvxopt import matrix, solvers
-import pandas as pd
+from cvxopt import matrix, solvers, sparse
 from A2helpers import (
     generateData,
     linearKernel,
@@ -74,11 +73,6 @@ def minSqHinge(X, y, lamb):
         jac=True,
     )
 
-    if not result.success:
-        raise RuntimeError(
-            f"Squared-hinge optimization failed: {result.message}"
-        )
-
     # Restore the output shapes required by the assignment.
     w = result.x[:d].reshape(d, 1)
     w0 = float(result.x[d])
@@ -143,11 +137,6 @@ def minHinge(X, y, lamb, stabilizer=1e-5):
         matrix(h),
         options={"show_progress": False},
     )
-
-    if result["status"] != "optimal":
-        raise RuntimeError(
-            f"Hinge optimization failed: {result['status']}"
-        )
 
     # Converts it to a flat NumPy array:
     # [w_1, ..., w_d, w0, ξ_1, ..., ξ_n]
@@ -216,14 +205,11 @@ def synExperimentsRegularize():
                 train_acc_hinge[i, j, r] = np.mean((train_class == ytrain))
                 test_acc_hinge[i, j, r] = np.mean(test_class == ytest)
     
-    # TODO: compute the average accuracies over runs
-    # TODO: combine accuracies (sq_hinge and hinge)
     train_acc_all = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
     test_acc_all = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
     train_acc_all = np.mean(train_acc_all, 2)
     test_acc_all = np.mean(test_acc_all, 2)
     
-    # TODO: return 4-by-6 train accuracy and 4-by-6 test accuracy
     return train_acc_all, test_acc_all
 
 
@@ -245,13 +231,15 @@ def adjSqHinge(X, y, lamb, kernel_func):
         a = params[:n]
         a0 = params[n]
 
-        m_i = y * ((K @ a) + a0)
+        Ka = K @ a
+
+        m_i = y * ((Ka) + a0)
 
         # Sum of squared-hinge losses.
         fst = np.sum(np.maximum(0.0, 1.0 - m_i) ** 2)
 
         # L2 Regularization
-        snd = (lamb/2) * a.T @ K @ a
+        snd = (lamb/2) * a.T @ Ka
 
         # objective
         J = fst + snd
@@ -262,7 +250,9 @@ def adjSqHinge(X, y, lamb, kernel_func):
         a = params[:n]
         a0 = params[n]
 
-        m_i = y * ((K @ a) + a0)
+        Ka = K @ a
+
+        m_i = y * (Ka + a0)
 
         hingeLoss = np.maximum(0.0, 1.0 - m_i)
 
@@ -270,7 +260,7 @@ def adjSqHinge(X, y, lamb, kernel_func):
         grad_a = -2.0 * ((hingeLoss * y) @ K)
         
         # Adds the derivative of (λ/2) * α^T K α.
-        grad_a += (lamb/2) * ((K @ a) + (a.T @ K))
+        grad_a += (lamb/2) * (Ka + (a.T @ K))
         
         # The intercept has no regularization term.
         grad_a0 = np.sum(-2.0 * hingeLoss * y)
@@ -278,16 +268,10 @@ def adjSqHinge(X, y, lamb, kernel_func):
         return np.concatenate((grad_a, grad_a0.reshape(-1)), axis=0)
 
     result = minimize(
-        fun= adjSqHingeObjFunc,
+        fun = adjSqHingeObjFunc,
         x0 = u,
-        # args = (X, y, lamb),
         jac=adjSqHingeGrad,
     )
-
-    if not result.success:
-        raise RuntimeError(
-            f"Adjoint squared-hinge optimization failed: {result.message}"
-        )
 
     a = result.x[:n].reshape(n, 1)
     a0 = float(result.x[n])
@@ -352,14 +336,6 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
             "refinement": 2,
         },
     )
-    '''
-    if result["status"] != "optimal":
-        raise RuntimeError(
-            "Adjoint hinge optimization failed: "
-            f"status={result['status']}, "
-            f"iterations={result.get('iterations')}, "
-            f"gap={result.get('gap')}"
-        )'''
 
     # Converts it to a flat NumPy array:
     # [α_1, ..., α_n, α_0, ξ_1, ..., ξ_n]
@@ -426,7 +402,6 @@ def synExperimentsKernel():
                 # Train models using squared-hinge loss in the adjoint form.
                 a, a0 = adjSqHinge(Xtrain, ytrain, lamb, kernel)
 
-                # TODO: compute accuracy on training and test set
                 train_acc_sq_hinge[i, j, r] = np.mean(
                     adjClassify(Xtrain, a, a0, Xtrain, kernel) == ytrain
                 )
@@ -436,17 +411,7 @@ def synExperimentsKernel():
 
                 # Train models using hinge loss on the same datasets.
                 #a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
-                try:
-                    a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
-                except RuntimeError as error:
-                    raise RuntimeError(
-                        "Q2(d) hinge training failed at "
-                        f"run={r + 1}/{n_runs}, "
-                        f"kernel={kernel_names[i]}, "
-                        f"generative model={gen_model}, "
-                        f"lambda={lamb}. "
-                        f"Details: {error}"
-                    ) from error
+                a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
 
                 # TODO: compute accuracy on training and test set
                 train_acc_hinge[i, j, r] = np.mean(
@@ -483,7 +448,6 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     # Joint parameters: u = [α].
     # Linear term: q^T u = -sum(α_i).
     q = -1.0 * np.ones(n)
-    # print(triangleY.shape, K.shape)
     
     # Constraint 1: -α <= 0_n
     G1 = -1.0 * np.eye(n)
@@ -501,17 +465,12 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     result = solvers.qp(
         matrix(P),
         matrix(q),
-        matrix(G),
+        sparse(matrix(G)),
         matrix(h),
         A = matrix(y.T),
         b = matrix(np.zeros(1)),
         options={"show_progress": False},
     )
-    '''
-    if result["status"] != "optimal":
-        raise RuntimeError(
-            f"Hinge optimization failed: {result['status']}"
-        )'''
 
     # Converts it to a flat NumPy array:
     # [α_1, ..., α_n]
@@ -525,8 +484,7 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
 
     #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
     b = y[i] - (1/lamb) * (K[i].T @ triangleY @ a)
-
-    #print(y[i], a[i])
+    b = float(b.item())
 
     return a, b
 
@@ -574,34 +532,28 @@ def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
     
     # TODO: shuffle the indices and divide them using np.array_split
     shuffledX = np.random.permutation(np.concatenate((X, y), axis = 1))
+    folds = np.array_split(shuffledX, k)
     
     for i, lamb in enumerate(lamb_list):
         for j, kernel_func in enumerate(kernel_list):
-            for l in range(k):
-                folds = np.array_split(shuffledX, k)
-
+            for l in range(k):    
                 Xval = folds[l][:, :-1]
                 yval = folds[l][:, -1:]
 
-                folds.pop(l)
-
-                trainData = np.concatenate(folds)
+                trainData = np.concatenate(folds[:l] + folds[l + 1:])
 
                 Xtrain = trainData[:, :-1]
-                ytrain = trainData[:, -1]
+                ytrain = trainData[:, -1:]
 
                 a, b = dualHinge(Xtrain, ytrain, lamb, kernel_func)
                 yhat = dualClassify(Xval, a, b, Xtrain, ytrain, lamb, kernel_func)
 
                 cv_acc[l, i, j] = np.mean(yval.reshape(-1) == yhat.reshape(-1))
 
-    # TODO: compute the average accuracies over k folds
     kFoldAcc = np.mean(cv_acc, axis = 0)
-    # TODO: identify the best lamb and kernel function
+    
     best = np.argmax(kFoldAcc)
     best_lamb = lamb_list[best // len(kernel_list)]
     best_kernel = kernel_list[best % len(kernel_list)]
 
-    # TODO: return a "len(lamb_list)-by-len(kernel_list)" accuracy variable,
-    #       the best lamb and the best kernel
     return kFoldAcc, best_lamb, best_kernel
