@@ -178,8 +178,7 @@ def synExperimentsRegularize():
     test_acc_sq_hinge = np.zeros(shape)
     train_acc_hinge = np.zeros(shape)
     test_acc_hinge = np.zeros(shape)
-    
-    # Changed seed to group ##
+
     np.random.seed(50)
 
     for r in range(n_runs):
@@ -302,7 +301,6 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
     # Joint parameters: u = [α; α_0; ξ].
     # Linear term: q^T u = sum of ξ_i.
     q = np.concatenate((np.zeros(n + 1), np.ones(n)))
-    # print(triangleY.shape, K.shape)
     
     # Constraint 1: {ξ ⪰ 0_n} -> {-ξ <= 0_n}
     G1 = np.concatenate((np.zeros((n,n + 1)), -1 * np.eye(n)), axis = 1)
@@ -389,7 +387,6 @@ def synExperimentsKernel():
     train_acc_hinge = np.zeros(shape)
     test_acc_hinge = np.zeros(shape)
     
-    # Changed random seed to 50
     np.random.seed(50)
     
     for r in range(n_runs):
@@ -413,7 +410,6 @@ def synExperimentsKernel():
                 #a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
                 a, a0 = adjHinge(Xtrain, ytrain, lamb, kernel)
 
-                # TODO: compute accuracy on training and test set
                 train_acc_hinge[i, j, r] = np.mean(
                     adjClassify(Xtrain, a, a0, Xtrain, kernel) == ytrain
                 )
@@ -421,8 +417,6 @@ def synExperimentsKernel():
                     adjClassify(Xtest, a, a0, Xtrain, kernel) == ytest
                 )
 
-    # TODO: compute the average accuracies over runs
-    # TODO: combine accuracies (sq_hinge and hinge)
     train_acc = np.concatenate((train_acc_sq_hinge, train_acc_hinge), axis=1)
     test_acc = np.concatenate((test_acc_sq_hinge, test_acc_hinge), axis=1)
 
@@ -430,7 +424,6 @@ def synExperimentsKernel():
     train_acc_avg = np.mean(train_acc, axis=2)
     test_acc_avg = np.mean(test_acc, axis=2)
 
-    # TODO: return 5-by-6 train accuracy and 5-by-6 test accuracy
     return train_acc_avg, test_acc_avg
 
 # Question 3 (5%) Binary Classification (SVM Dual Form)
@@ -482,7 +475,6 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     # Returns entry d+1 - the intercept.
     i = np.abs(a - 0.5).argmin()
 
-    #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
     b = y[i, 0] - (1.0 / lamb) * (K[i:i + 1, :] @ triangleY @ a)
     b = float(b.item())
 
@@ -527,10 +519,8 @@ def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
     
     cv_acc = np.zeros([k, len(lamb_list), len(kernel_list)])
     
-    # Chnaged seed to group ID = 50
     np.random.seed(50)
     
-    # TODO: shuffle the indices and divide them using np.array_split
     shuffledX = np.random.permutation(np.concatenate((X, y), axis = 1))
     folds = np.array_split(shuffledX, k)
     
