@@ -466,10 +466,6 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     y = np.asarray(y, dtype=float).reshape(-1, 1)
     
     n, d = X.shape
-    if np.all(y == y[0, 0]):
-        a = np.zeros((n, 1))
-        b = float(y[0, 0])
-        return a, b
 
     triangleY = np.diag(y.reshape(-1))
 
@@ -514,9 +510,8 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     i = np.abs(a - 0.5).argmin()
 
     #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
-    b = float( y[i, 0] - (1.0 / lamb) * (K[i:i + 1, :] @ triangleY @ a).item() )
-
-    #print(y[i], a[i])
+    b = y[i, 0] - (1.0 / lamb) * (K[i:i + 1, :] @ triangleY @ a)
+    b = float(b.item())
 
     return a, b
 
