@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import minimize
 from cvxopt import matrix, solvers
-import pandas as pd
 from A2helpers import (
     generateData,
     linearKernel,
@@ -352,20 +351,12 @@ def adjHinge(X, y, lamb, kernel_func, stabilizer=1e-5):
             "refinement": 2,
         },
     )
-    '''
-    if result["status"] != "optimal":
-        raise RuntimeError(
-            "Adjoint hinge optimization failed: "
-            f"status={result['status']}, "
-            f"iterations={result.get('iterations')}, "
-            f"gap={result.get('gap')}"
-        )'''
 
     # Converts it to a flat NumPy array:
     # [α_1, ..., α_n, α_0, ξ_1, ..., ξ_n]
     u = np.asarray(result["x"]).reshape(-1)
 
-    # Returns the first d-entries - feature weights.
+    # Returns the first n-adjoint coefficients
     a = u[:n].reshape(n, 1)
     
     # Returns entry d+1 - the intercept.
@@ -475,6 +466,10 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     y = np.asarray(y, dtype=float).reshape(-1, 1)
     
     n, d = X.shape
+    if np.all(y == y[0, 0]):
+        a = np.zeros((n, 1))
+        b = float(y[0, 0])
+        return a, b
 
     triangleY = np.diag(y.reshape(-1))
 
@@ -507,11 +502,6 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
         b = matrix(np.zeros(1)),
         options={"show_progress": False},
     )
-    '''
-    if result["status"] != "optimal":
-        raise RuntimeError(
-            f"Hinge optimization failed: {result['status']}"
-        )'''
 
     # Converts it to a flat NumPy array:
     # [α_1, ..., α_n]
@@ -524,7 +514,7 @@ def dualHinge(X, y, lamb, kernel_func, stabilizer = 0.00001):
     i = np.abs(a - 0.5).argmin()
 
     #print(y[i].shape, X[i].shape, X.shape, triangleY.shape, a.shape)
-    b = y[i] - (1/lamb) * (K[i].T @ triangleY @ a)
+    b = float( y[i, 0] - (1.0 / lamb) * (K[i:i + 1, :] @ triangleY @ a).item() )
 
     #print(y[i], a[i])
 
@@ -554,7 +544,7 @@ def dualClassify(Xtest, a, b, X, y, lamb, kernel_func):
     z =  (1.0 / lamb) * (kFunc @ (y * a)) + b
 
     # Predicts +1 for z >= 0
-    # Predicts -1 for x < 0
+    # Predicts -1 for z < 0
     yhat = np.where(z >= 0.0, 1, -1)
 
     return yhat
@@ -588,7 +578,7 @@ def cvMnist(dataset_folder, lamb_list, kernel_list, k=5):
                 trainData = np.concatenate(folds)
 
                 Xtrain = trainData[:, :-1]
-                ytrain = trainData[:, -1]
+                ytrain = trainData[:, -1:]
 
                 a, b = dualHinge(Xtrain, ytrain, lamb, kernel_func)
                 yhat = dualClassify(Xval, a, b, Xtrain, ytrain, lamb, kernel_func)
